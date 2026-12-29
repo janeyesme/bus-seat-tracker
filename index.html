@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Seat Tracker Realtime</title>
+    <style>
+        :root {
+            --bg: #f3f5f8;
+            --card: #fff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --line: #e5e7eb;
+            --primary: #2563eb;
+            --green: #10b981;
+            --amber: #d97706;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 20px 14px 40px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .container {
+            max-width: 780px;
+            margin: 0 auto;
+        }
+
+        .card {
+            margin-bottom: 16px;
+            padding: 18px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: var(--card);
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+
+        .app-header,
+        .header-left,
+        .summary-head {
+            display: flex;
+            align-items: center;
+        }
+
+        .app-header,
+        .summary-head {
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .header-left { gap: 12px; }
+
+        .app-icon {
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+            border-radius: 12px;
+            background: #4f46e5;
+            color: #fff;
+            display: grid;
+            place-items: center;
+            font-size: 15px;
+            font-weight: 800;
+        }
+
+        .app-title,
+        .summary-title {
+            margin: 0;
+            font-weight: 800;
+        }
+
+        .app-title { font-size: 18px; }
+        .summary-title { font-size: 16px; }
+
+        .app-subtitle {
+            margin: 2px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .sync-pill,
+        .pct-badge {
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .sync-pill {
+            padding: 6px 10px;
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .sync-pill.live { background: #ecfdf5; color: #047857; }
+        .sync-pill.warn { background: #fffbeb; color: #b45309; }
+
+        .profile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .field label {
+            display: block;
+            margin-bottom: 5px;
+            color: #374151;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .field input,
+        .search-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            background: #fff;
+            color: var(--text);
+            font-size: 14px;
+            outline: none;
+        }
+
+        .field input:focus,
+        .search-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .profile-note,
+        .muted {
+            color: #4b5563;
+            font-size: 12px;
+        }
+
+        .profile-note { margin: 10px 0 0; }
+
+        .bus-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+            padding: 6px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #fff;
+        }
+
+        .bus-tab {
+            min-height: 44px;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: #4b5563;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .bus-tab.active {
+            background: #eff6ff;
+            color: #1d4ed8;
+            box-shadow: inset 0 0 0 1px #bfdbfe;
+        }
+
+        .tab-count {
+            margin-left: 6px;
+            font-size: 12px;
+            opacity: 0.85;
+        }
+
+        .summary-head { margin-bottom: 14px; }
+
+        .pct-badge {
+            padding: 5px 10px;
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .stat-box {
+            padding: 14px 10px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .stat-box.total { background: #f8fafc; }
+        .stat-box.booked { border-color: #a7f3d0; background: #ecfdf5; }
+        .stat-box.avail { border-color: #fde68a; background: #fffbeb; }
+
+        .stat-label {
+            color: #6b7280;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+
+        .stat-num {
+            margin-top: 4px;
+            font-size: 24px;
+            font-weight: 850;
+        }
+
+        .stat-box.booked .stat-num { color: #059669; }
+        .stat-box.avail .stat-num { color: var(--amber); }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .search-input { flex: 1 1 220px; }
+
+        .btn {
+            padding: 10px 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            background: #fff;
+            color: var(--text);
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .btn:hover { background: #f9fafb; }
+        .btn-success { border-color: var(--green); background: var(--green); color: #fff; }
+        .btn-success:hover { background: #059669; }
+        .btn-danger { border-color: #fecaca; background: #fff5f5; color: #dc2626; }
+        .btn-danger:hover { background: #fee2e2; }
+
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 12px;
+            color: #374151;
+            font-size: 13px;
+        }
+
+        .filter-row label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+
+        .bus-shell {
+            max-width: 440px;
+            margin: 0 auto;
+            padding: 18px 14px;
+            border: 2px solid #cbd5e1;
+            border-radius: 26px 26px 16px 16px;
+            background: #fff;
+        }
+
+        .front-banner {
+            margin-bottom: 12px;
+            color: #6b7280;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+
+        .cockpit-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 14px;
+            border-bottom: 1px dashed #cbd5e1;
+        }
+
+        .door-tag,
+        .driver-tag {
+            padding: 7px 12px;
+            border-radius: 9px;
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .door-tag { background: #f1f5f9; color: #334155; }
+        .driver-tag { background: #111827; color: #fff; }
+
+        .seat-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) 28px repeat(2, minmax(0, 1fr));
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .row-num {
+            color: #9ca3af;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .back-label {
+            margin: 14px 0 8px;
+            padding-top: 12px;
+            border-top: 1px dashed #cbd5e1;
+            color: #6b7280;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .back-row {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .seat {
+            min-height: 58px;
+            padding: 4px 3px;
+            border: 1.5px solid #d1d5db;
+            border-radius: 10px;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.14s ease;
+            user-select: none;
+        }
+
+        .back-row .seat {
+            min-height: 54px;
+            padding: 3px 2px;
+        }
+
+        .seat:hover:not(.booked) {
+            border-color: var(--primary);
+            background: #eff6ff;
+        }
+
+        .seat.booked {
+            border-color: #9ca3af;
+            background: #d1d5db;
+            color: #1f2937;
+        }
+
+        .seat.highlight {
+            outline: 3px solid var(--primary);
+            outline-offset: 1px;
+        }
+
+        .seat.dimmed { opacity: 0.25; }
+
+        .seat-no {
+            line-height: 1.1;
+            font-size: 14px;
+            font-weight: 850;
+        }
+
+        .seat-dot {
+            width: 5px;
+            height: 5px;
+            margin-top: 4px;
+            border-radius: 50%;
+            background: #cbd5e1;
+        }
+
+        .seat-name {
+            max-width: 100%;
+            margin-top: 3px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            line-height: 1.15;
+            font-size: 10px;
+            font-weight: 800;
+        }
+
+        .roster-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 13px;
+        }
+
+        .roster-item:last-child { border-bottom: 0; }
+
+        @media (max-width: 520px) {
+            body { padding-inline: 8px; }
+            .card { padding: 14px; }
+            .bus-shell { padding-inline: 8px; }
+            .seat-row { gap: 5px; }
+            .seat { min-height: 52px; }
+            .toolbar .btn { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="app-header">
+                <div class="header-left">
+                    <div class="app-icon">BUS</div>
+                    <div>
+                        <h1 class="app-title">Bus Seat Tracker Realtime</h1>
+                        <p class="app-subtitle">3 Bus • 46 Kursi/Bus (Denah 2-2 + Baris Belakang) • Tanpa Pembayaran</p>
+                    </div>
+                </div>
+                <span class="sync-pill warn" id="syncStatus">Menunggu Firebase...</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 class="summary-title">1. Data Diri Penumpang (Diisi di Awal)</h2>
+            <div class="profile-grid">
+                <div class="field">
+                    <label for="defaultName">Nama Lengkap *</label>
+                    <input type="text" id="defaultName" placeholder="Contoh: Raka Pratama" oninput="saveDefaultProfile()">
+                </div>
+                <div class="field">
+                    <label for="defaultNote">Keterangan / Divisi (Opsional)</label>
+                    <input type="text" id="defaultNote" placeholder="Contoh: Tim A" oninput="saveDefaultProfile()">
+                </div>
+            </div>
+            <p class="profile-note">Klik kursi kosong untuk mengisi nama. Klik kursi terisi untuk mengosongkannya kembali.</p>
+        </div>
+
+        <div class="bus-tabs" id="busTabs"></div>
+
+        <div class="card">
+            <div class="summary-head">
+                <h2 class="summary-title" id="summaryTitle">Ringkasan Bus 1</h2>
+                <span class="pct-badge" id="pctBadge">0% Selesai</span>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-box total">
+                    <div class="stat-label">Total Kursi</div>
+                    <div class="stat-num">46</div>
+                </div>
+                <div class="stat-box booked">
+                    <div class="stat-label">Sudah Terisi</div>
+                    <div class="stat-num" id="bookedStat">0</div>
+                </div>
+                <div class="stat-box avail">
+                    <div class="stat-label">Tersedia</div>
+                    <div class="stat-num" id="availStat">46</div>
+                </div>
+            </div>
+            <div class="toolbar">
+                <input type="text" class="search-input" id="searchInput" placeholder="Cari nomor kursi (1-46) atau nama..." oninput="renderAll()">
+                <button class="btn btn-success" onclick="fillAllWithDefault()">✓ Tandai Semua</button>
+                <button class="btn btn-danger" onclick="resetCurrentBus()">↺ Reset Bus Ini</button>
+            </div>
+            <div class="filter-row">
+                <label><input type="checkbox" id="filterAvail" checked onchange="renderAll()"> Tersedia</label>
+                <label><input type="checkbox" id="filterBooked" checked onchange="renderAll()"> Sudah terisi</label>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="bus-shell">
+                <div class="front-banner">▲ BAGIAN DEPAN BUS ▲</div>
+                <div class="cockpit-bar">
+                    <div class="door-tag">⎋ PINTU</div>
+                    <div class="driver-tag">SOPIR ☸</div>
+                </div>
+                <div id="regularSeatsArea"></div>
+                <div class="back-label">BARIS PALING BELAKANG (KURSI 41 - 46)</div>
+                <div class="back-row" id="backSeatsArea"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 class="summary-title">Daftar Kursi Terisi</h2>
+            <div id="rosterList" style="margin-top: 8px;"></div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "GANTI_API_KEY",
+            authDomain: "GANTI_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://GANTI_PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "GANTI_PROJECT_ID",
+            storageBucket: "GANTI_PROJECT_ID.appspot.com",
+            messagingSenderId: "GANTI_SENDER_ID",
+            appId: "GANTI_APP_ID"
+        };
+
+        const BUS_IDS = [1, 2, 3];
+        const TOTAL_SEATS = 46;
+        let activeBus = 1;
+        let allBusesData = { 1: {}, 2: {}, 3: {} };
+        let db = null;
+
+        function setSyncBadge(text, mode) {
+            const el = document.getElementById("syncStatus");
+            el.textContent = text;
+            el.className = `sync-pill ${mode || ""}`;
+        }
+
+        function loadDefaultProfile() {
+            const saved = JSON.parse(localStorage.getItem("busRealtime_profile")) || {};
+            document.getElementById("defaultName").value = saved.name || "";
+            document.getElementById("defaultNote").value = saved.note || "";
+        }
+
+        window.saveDefaultProfile = function () {
+            localStorage.setItem("busRealtime_profile", JSON.stringify({
+                name: document.getElementById("defaultName").value,
+                note: document.getElementById("defaultNote").value
+            }));
+        };
+
+        window.selectBus = function (busId) {
+            activeBus = busId;
+            renderAll();
+        };
+
+        function isConfigReady(cfg) {
+            return cfg.apiKey && !cfg.apiKey.startsWith("GANTI_") && cfg.databaseURL && !cfg.databaseURL.includes("GANTI_");
+        }
+
+        async function initRealtime() {
+            if (!isConfigReady(firebaseConfig)) {
+                setSyncBadge("Mode Lokal", "warn");
+                BUS_IDS.forEach(id => {
+                    allBusesData[id] = JSON.parse(localStorage.getItem(`busRealtime_fallback_${id}`)) || {};
+                });
+                renderAll();
+                return;
+            }
+            try {
+                const [{ initializeApp }, { getDatabase, ref, set, remove, onValue }] = await Promise.all([
+                    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+                    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js")
+                ]);
+                const app = initializeApp(firebaseConfig);
+                db = getDatabase(app);
+                window.firebaseWrite = { ref, set, remove };
+
+                BUS_IDS.forEach(busId => {
+                    const busRef = ref(db, `buses/bus_${busId}/seats`);
+                    onValue(busRef, snapshot => {
+                        const raw = snapshot.val() || {};
+                        const cleaned = {};
+                        Object.entries(raw).forEach(([seatKey, val]) => {
+                            if (val && val.name) cleaned[Number(seatKey)] = val;
+                        });
+                        allBusesData[busId] = cleaned;
+                        setSyncBadge("Terhubung Realtime", "live");
+                        renderAll();
+                    }, err => {
+                        console.error(err);
+                        setSyncBadge("Gagal Sinkronisasi", "warn");
+                    });
+                });
+            } catch (err) {
+                console.error(err);
+                setSyncBadge("Mode Lokal", "warn");
+                BUS_IDS.forEach(id => {
+                    allBusesData[id] = JSON.parse(localStorage.getItem(`busRealtime_fallback_${id}`)) || {};
+                });
+                db = null;
+                renderAll();
+            }
+        }
+
+        async function writeSeat(busId, seatNum, payload) {
+            if (db) {
+                const { ref, set, remove } = window.firebaseWrite;
+                const seatRef = ref(db, `buses/bus_${busId}/seats/${seatNum}`);
+                payload ? await set(seatRef, payload) : await remove(seatRef);
+            } else {
+                if (payload) allBusesData[busId][seatNum] = payload;
+                else delete allBusesData[busId][seatNum];
+                allBusesData[busId] = { ...allBusesData[busId] };
+                localStorage.setItem(`busRealtime_fallback_${busId}`, JSON.stringify(allBusesData[busId]));
+                renderAll();
+            }
+        }
+
+        window.handleSeatClick = async function (seatNum) {
+            const data = allBusesData[activeBus] || {};
+            if (data[seatNum]) {
+                await writeSeat(activeBus, seatNum, null);
+                return;
+            }
+
+            const name = document.getElementById("defaultName").value.trim();
+            const note = document.getElementById("defaultNote").value.trim();
+            if (!name) {
+                alert("Silakan isi Nama Lengkap terlebih dahulu.");
+                document.getElementById("defaultName").focus();
+                return;
+            }
+            await writeSeat(activeBus, seatNum, { name, note });
+        };
+
+        window.fillAllWithDefault = async function () {
+            const name = document.getElementById("defaultName").value.trim();
+            const note = document.getElementById("defaultNote").value.trim();
+            if (!name) {
+                alert("Silakan isi Nama Lengkap terlebih dahulu.");
+                document.getElementById("defaultName").focus();
+                return;
+            }
+            if (!confirm(`Tandai semua kursi kosong di Bus ${activeBus} atas nama "${name}"?`)) return;
+
+            if (db) {
+                const { ref, set } = window.firebaseWrite;
+                const merged = { ...allBusesData[activeBus] };
+                for (let i = 1; i <= TOTAL_SEATS; i++) {
+                    if (!merged[i]) merged[i] = { name, note };
+                }
+                await set(ref(db, `buses/bus_${activeBus}/seats`), merged);
+            } else {
+                for (let i = 1; i <= TOTAL_SEATS; i++) {
+                    if (!allBusesData[activeBus][i]) allBusesData[activeBus][i] = { name, note };
+                }
+                localStorage.setItem(`busRealtime_fallback_${activeBus}`, JSON.stringify(allBusesData[activeBus]));
+                renderAll();
+            }
+        };
+
+        window.resetCurrentBus = async function () {
+            if (!confirm(`Reset semua kursi di Bus ${activeBus}?`)) return;
+            if (db) {
+                const { ref, remove } = window.firebaseWrite;
+                await remove(ref(db, `buses/bus_${activeBus}/seats`));
+            } else {
+                allBusesData[activeBus] = {};
+                localStorage.removeItem(`busRealtime_fallback_${activeBus}`);
+                renderAll();
+            }
+        };
+
+        function renderTabs() {
+            const el = document.getElementById("busTabs");
+            el.innerHTML = "";
+            BUS_IDS.forEach(busId => {
+                const count = Object.keys(allBusesData[busId] || {}).length;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = `bus-tab ${busId === activeBus ? "active" : ""}`;
+                btn.onclick = () => window.selectBus(busId);
+                btn.innerHTML = `<span>Bus ${busId}</span><span class="tab-count">${count}/${TOTAL_SEATS}</span>`;
+                el.appendChild(btn);
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+
+        function buildSeat(seatNum, booking, query, showAvail, showBooked) {
+            const isBooked = Boolean(booking);
+            const seat = document.createElement("div");
+            seat.className = `seat${isBooked ? " booked" : ""}`;
+            seat.title = isBooked
+                ? `Kursi ${seatNum} • ${booking.name}${booking.note ? " (" + booking.note + ")" : ""}`
+                : `Kursi ${seatNum} • Tersedia`;
+
+            if (!((isBooked && showBooked) || (!isBooked && showAvail))) seat.classList.add("dimmed");
+            const q = query.trim().toLowerCase();
+            if (q && (!q || String(seatNum) === q || (booking && booking.name.toLowerCase().includes(q)))) {
+                seat.classList.add("highlight");
+            }
+
+            seat.innerHTML = isBooked
+                ? `<span class="seat-no">${seatNum}</span><span class="seat-name">${escapeHtml(booking.name)}</span>`
+                : `<span class="seat-no">${seatNum}</span><span class="seat-dot"></span>`;
+            seat.onclick = () => window.handleSeatClick(seatNum);
+            return seat;
+        }
+
+        function renderSeats(data) {
+            const regular = document.getElementById("regularSeatsArea");
+            const back = document.getElementById("backSeatsArea");
+            regular.innerHTML = "";
+            back.innerHTML = "";
+
+            const query = document.getElementById("searchInput").value;
+            const showAvail = document.getElementById("filterAvail").checked;
+            const showBooked = document.getElementById("filterBooked").checked;
+
+            for (let row = 0; row < 10; row++) {
+                const base = row * 4;
+                const rowEl = document.createElement("div");
+                rowEl.className = "seat-row";
+                const aisle = document.createElement("div");
+                aisle.className = "row-num";
+                aisle.textContent = row + 1;
+                rowEl.append(
+                    buildSeat(base + 1, data[base + 1], query, showAvail, showBooked),
+                    buildSeat(base + 2, data[base + 2], query, showAvail, showBooked),
+                    aisle,
+                    buildSeat(base + 3, data[base + 3], query, showAvail, showBooked),
+                    buildSeat(base + 4, data[base + 4], query, showAvail, showBooked)
+                );
+                regular.appendChild(rowEl);
+            }
+
+            for (let i = 41; i <= 46; i++) {
+                back.appendChild(buildSeat(i, data[i], query, showAvail, showBooked));
+            }
+        }
+
+        function renderSummaryAndRoster(data) {
+            const nums = Object.keys(data).map(Number).sort((a, b) => a - b);
+            const booked = nums.length;
+            document.getElementById("summaryTitle").textContent = `Ringkasan Bus ${activeBus}`;
+            document.getElementById("pctBadge").textContent = `${Math.round(booked / TOTAL_SEATS * 100)}% Selesai`;
+            document.getElementById("bookedStat").textContent = booked;
+            document.getElementById("availStat").textContent = TOTAL_SEATS - booked;
+
+            const roster = document.getElementById("rosterList");
+            if (!nums.length) {
+                roster.innerHTML = '<p class="muted">Belum ada kursi yang terisi di bus ini.</p>';
+                return;
+            }
+            roster.innerHTML = nums.map(num => {
+                const item = data[num];
+                return `<div class="roster-item"><span><strong>Kursi ${num}</strong></span><span>${escapeHtml(item.name)}${item.note ? " — " + escapeHtml(item.note) : ""}</span></div>`;
+            }).join("");
+        }
+
+        window.renderAll = function () {
+            const data = allBusesData[activeBus] || {};
+            renderTabs();
+            renderSummaryAndRoster(data);
+            renderSeats(data);
+        };
+
+        loadDefaultProfile();
+        renderAll();
+        initRealtime();
+    </script>
+</body>
+</html>
